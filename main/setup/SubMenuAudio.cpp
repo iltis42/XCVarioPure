@@ -65,10 +65,9 @@ bool AUDIO_PROFILE::isEqual(const AUDIO_PROFILE &ap) const
     return true;
 }
 constexpr int NUM_AUDIO_PRFLS = 8;
-constexpr int PUR_PRFL = 0;
 const std::array<AUDIO_PROFILE, NUM_AUDIO_PRFLS> audio_prfls = {{ 
-    // Pur: tone from its own tables, the other values are not used by it
-    {"Pur",        520., 1.8, false, BOTH_CHOP, AUD_HARM_HIGH, .7,  AUD_VOICE_PUR,     AUD_SINK_BREATHING },
+    // Pur: timbre and rhythm from its tables, pitch values close to the pitch curve of the Klar prototype
+    {"Pur",        520., 2.,  false, BOTH_CHOP, AUD_HARM_HIGH, .5,  AUD_VOICE_PUR,     AUD_SINK_BREATHING },
     {"XCVario",    500., 2.,  false, BOTH_CHOP, AUD_HARM_HIGH, 1.,  AUD_VOICE_PROFILE, AUD_SINK_STEADY },
     {"eXtended",   500., 3.,  false, BOTH_CHOP, AUD_HARM_HIGH, 1.2, AUD_VOICE_PROFILE, AUD_SINK_STEADY },
     {"Ilec",       500., 3.,  true,  BOTH_CHOP, AUD_HARM_MED,  1.2, AUD_VOICE_PROFILE, AUD_SINK_STEADY },
@@ -107,12 +106,7 @@ static int applyAudioProfile(SetupMenuSelect *p)
         AUDIO->applySetup();
         p->getParent()->setDirty();
     }
-    else if ( audio_voice.get() != AUD_VOICE_PROFILE ) {
-        // custom: always the tone from the settings
-        audio_voice.set(AUD_VOICE_PROFILE);
-        AUDIO->applySetup();
-        p->getParent()->setDirty();
-    }
+    // custom profile - do nothing
     return 0;
 }
 
@@ -200,6 +194,12 @@ void audio_menu_create_tonestyle(SetupMenu *top) { // dynamic!
         afac->setHelp("How the audio frequency responds to the climb rate: < 1 for logarithmic, and > 1 for exponential, response");
         top->addEntry(afac);
 
+        SetupMenuSelect *tim = new SetupMenuSelect("Timbre", RST_NONE, set_parent_dirty, &audio_voice);
+        tim->setHelp("Sine with the 5th harmonic and the classic beep rhythm, or Pur: rich harmonic sets, soft beep shape and rhythm of the Klar tone");
+        tim->addEntry("Sine", AUD_VOICE_PROFILE);
+        tim->addEntry("Pur", AUD_VOICE_PUR);
+        top->addEntry(tim);
+
         SetupMenuSelect *sink = new SetupMenuSelect("Sink Tone", RST_NONE, set_parent_dirty, &audio_sink_tone);
         sink->setHelp("Steady tone in sink, or a slow breathing tone that swells and fades");
         sink->addEntry("Steady", AUD_SINK_STEADY);
@@ -211,13 +211,6 @@ void audio_menu_create_tonestyle(SetupMenu *top) { // dynamic!
     SetupMenuSelect *prfl = static_cast<SetupMenuSelect*>(top->getEntry(0));
     prfl->setSelect(profile_idx);
     ESP_LOGI(FNAME,"set selection %d", profile_idx);
-
-    // the Pur tone comes from its own tables: its values cannot be modified
-    for (int i = 1; i < top->getNrChilds(); i++) {
-        MenuEntry *me = top->getEntry(i);
-        if ( profile_idx == PUR_PRFL ) { me->lock(); }
-        else { me->unlock(); }
-    }
 }
 
 static int update_adaptive_buzz(SetupMenuSelect *p) {

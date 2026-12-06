@@ -309,8 +309,8 @@ const SOUND NoSound = { no_tone_tim.data(), { silence_seq.data(), nullptr, nullp
 
 // Vario synthesizer and its voices (static, ~1.3 kB)
 static VarioSynth SYNTH;
-static ProfileVoice PROFILE_VOICE;          // computed from the tone style settings
-static const TableVoice PUR_VOICE(VOICE_PUR);
+static ProfileVoice PROFILE_VOICE;          // sine timbre, computed from the tone style settings
+static TableVoice PUR_VOICE(VOICE_PUR);     // Pur timbre from tables, also following the tone style settings
 static const VarioVoice *vario_voice = &PROFILE_VOICE;
 static const VarioVoice *pending_voice = nullptr; // voice change: fade out, then switch
 
@@ -822,7 +822,7 @@ void Audio::applySetup() {
     _shaper.setPolar(polar_speed1.get(), polar_sink1.get(), polar_speed2.get(), polar_sink2.get(), polar_speed3.get(), polar_sink3.get());
 
     // vario voice from the tone style
-    ProfileVoice::Params vp;
+    VarioVoice::Params vp;
     vp.center = center_freq.get();
     vp.toneVar = tone_var.get();
     vp.factor = audio_factor.get();
@@ -832,6 +832,7 @@ void Audio::applySetup() {
     vp.breathe = audio_sink_tone.get() == AUD_SINK_BREATHING;
     vp.trendSt = full ? .5f : 0.f;
     PROFILE_VOICE.configure(vp);
+    PUR_VOICE.configure(vp);
     const VarioVoice *voice = (audio_voice.get() == AUD_VOICE_PUR) ? static_cast<const VarioVoice*>(&PUR_VOICE) : &PROFILE_VOICE;
     if ( voice != vario_voice ) {
         pending_voice = voice; // taken over by the audio task after a short fade out

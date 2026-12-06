@@ -6,7 +6,7 @@
  ***       Copyright (C) Rohs Engineering Design         ***
  ***********************************************************/
 
-// Tables of the "Pur" vario tone (working name OptClassic in the Klar prototype, 19.10.2026).
+// Tables of the "Pur" vario tone
 // Generated data (gen_optclassic.py of the prototype), do not edit by hand.
 //  Climb:  70 % classic sine vario, 30 % Klar. Nearly pure sine (harmonics n^-5.81),
 //          beep shape 6.3 ms cosine in, 15 ms out. From 2.5 m/s pitch and rate as Klar.

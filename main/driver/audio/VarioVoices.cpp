@@ -56,12 +56,13 @@ constexpr float LUT_V0 = -6.f, LUT_DV = .1f;
 constexpr float GL_SPAN = 1.5f;
 constexpr float TABLE_GLIDE_S = .12f;
 constexpr float BRIGHT_ST = 7.f;        // brighter sink tone at speed, semitones
+constexpr int   FULL_HARM = 21;         // harmonics setting of the full table timbre (AUD_HARM_HIGH)
 inline float lerpLut(const uint16_t *t, int i, float f) { return t[i] + (t[i + 1] - t[i]) * f; }
 inline float lerpLut(const uint8_t *t, int i, float f) { return t[i] + (t[i + 1] - t[i]) * f; }
 } // namespace
 
-// ------------------------------------------------------------------ ProfileVoice
-void ProfileVoice::configure(const Params &p)
+// ------------------------------------------------------------------ VarioVoice
+void VarioVoice::configure(const Params &p)
 {
     _p = p;
     _p.range = std::max(1.f, p.range);
@@ -70,22 +71,28 @@ void ProfileVoice::configure(const Params &p)
     _expMax = std::pow(2.f, p.factor);
 }
 
-float ProfileVoice::clamp(float v, bool s2f) const
+float VarioVoice::clamp(float v, bool s2f) const
 {
     const float max = s2f ? 5.f : _p.range;
     return std::clamp(v, -max, max);
 }
 
+// pitch, as the sequencer tone
+float VarioVoice::pitch(float v, bool s2f) const
+{
+    const float range = s2f ? 5.f : _p.range;
+    const float center = _p.center;
+    const float maxVar = (v > 0.f) ? ((_maxf - center) * 2.f) : (center - _minf);
+    const float mult = std::pow((std::fabs(v) / range) + 1.f, _p.factor);
+    return std::max(50.f, center + ((mult * v) / range) * (maxVar / _expMax));
+}
+
+// ------------------------------------------------------------------ ProfileVoice
 void ProfileVoice::frame(const VoiceInput &in, SynthFrame &f) const
 {
     const float v = in.v;
     const float range = in.s2f ? 5.f : _p.range;
-    const float center = _p.center;
-
-    // pitch, as the sequencer tone
-    const float maxVar = (v > 0.f) ? ((_maxf - center) * 2.f) : (center - _minf);
-    const float mult = std::pow((std::fabs(v) / range) + 1.f, _p.factor);
-    f.hz = std::max(50.f, center + ((mult * v) / range) * (maxVar / _expMax));
+    f.hz = pitch(v, in.s2f);
 
     // timbre: pure sine plus the 5th harmonic, in the level relation of the sequencer voices
     // (tone voice gain 220, harmonic voice gain = harmonics setting, each with the level rule)
@@ -133,11 +140,8 @@ void ProfileVoice::frame(const VoiceInput &in, SynthFrame &f) const
 }
 
 // ------------------------------------------------------------------ TableVoice
-float TableVoice::clamp(float v, bool s2f) const
-{
-    return s2f ? std::clamp(v, -6.f, 6.f) : std::clamp(v, -6.f, 10.f);
-}
-
+// Timbre, rhythm and breathing from the tables, everything else from the tone style:
+// pitch (center, variation, response, range), dual tone, chopping, harmonics level and sink tone.
 void TableVoice::frame(const VoiceInput &in, SynthFrame &f) const
 {
     const VoiceTables &V = _t;
@@ -154,7 +158,7 @@ void TableVoice::frame(const VoiceInput &in, SynthFrame &f) const
     int i = (int)x;
     i = std::clamp(i, 0, LUT_N - 2);
     const float fr = x - i;
-    const float hz = lerpLut(V.hz, i, fr) * .25f;
+    const float hz = pitch(v, in.s2f);
     const float rate = lerpLut(tR, i, fr) * (1.f / 1024.f);
     const float flo = lerpLut(tF, i, fr) * (1.f / 256.f);
     const float duty = lerpLut(tD, i, fr) * (1.f / 256.f);
@@ -173,14 +177,22 @@ void TableVoice::frame(const VoiceInput &in, SynthFrame &f) const
             er += (std::min(V.shRelS * rate, .45f) - er) * wSh;
         }
     }
+    // tone style: steady sink tone instead of breathing, steady climb tone without chopping,
+    // dual tone: no gap, the pitch steps up between the beeps
+    float floor = flo;
+    if ( !cont ) {
+        if ( !_p.breathe ) { floor = lerp(1.f, floor, t01); }
+        if ( !in.chopping || _p.dual ) { floor = lerp(floor, 1.f, t01); }
+    }
+    const bool beeps = !cont && in.chopping && v > 0.f;
     f.hz = hz;
     f.rate = rate;
     f.duty = duty;
     f.attack = e;
     f.release = er;
-    f.floor = flo;
-    f.dualOct = 0.f;
-    f.trendOct = cont ? 0.f : std::clamp(dvs * V.trendSt, 0.f, TREND_MAX_ST) / 12.f;
+    f.floor = floor;
+    f.dualOct = (beeps && _p.dual) ? t01 * DUAL_OCT : 0.f;
+    f.trendOct = (beeps && _p.trendSt > 0.f) ? t01 * std::clamp(dvs * V.trendSt, 0.f, TREND_MAX_ST) / 12.f : 0.f;
     f.glideS = TABLE_GLIDE_S;
     f.sub = cont && t01 > .5f;
     f.phase = V.phase;
@@ -196,10 +208,11 @@ void TableVoice::frame(const VoiceInput &in, SynthFrame &f) const
     const float tf = pos - t;
     const float gH = gain * V.harmGain;
     const float wS = gH * (1.f - mix), wC = gH * mix * (1.f - gl), wG = gH * mix * gl;
+    const float over = _p.harmonics / (float)FULL_HARM;   // harmonics setting: overtones from none to the table level
     for (int k = 0; k < NH; k++) {
         const int i0 = t * NH + k, i1 = i0 + NH;
-        f.harm[k] = wS * (V.harmSink[i0] + (V.harmSink[i1] - V.harmSink[i0]) * tf)
+        f.harm[k] = ((k == 0) ? 1.f : over) * (wS * (V.harmSink[i0] + (V.harmSink[i1] - V.harmSink[i0]) * tf)
                   + wC * (V.harmClimb[i0] + (V.harmClimb[i1] - V.harmClimb[i0]) * tf)
-                  + wG * (V.harmGlanz[i0] + (V.harmGlanz[i1] - V.harmGlanz[i0]) * tf);
+                  + wG * (V.harmGlanz[i0] + (V.harmGlanz[i1] - V.harmGlanz[i0]) * tf));
     }
 }
