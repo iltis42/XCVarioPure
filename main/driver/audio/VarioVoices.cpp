@@ -56,7 +56,6 @@ constexpr float LUT_V0 = -6.f, LUT_DV = .1f;
 constexpr float GL_SPAN = 1.5f;
 constexpr float TABLE_GLIDE_S = .12f;
 constexpr float BRIGHT_ST = 7.f;        // brighter sink tone at speed, semitones
-constexpr int   FULL_HARM = 21;         // harmonics setting of the full table timbre (AUD_HARM_HIGH)
 inline float lerpLut(const uint16_t *t, int i, float f) { return t[i] + (t[i + 1] - t[i]) * f; }
 inline float lerpLut(const uint8_t *t, int i, float f) { return t[i] + (t[i + 1] - t[i]) * f; }
 } // namespace
@@ -98,7 +97,7 @@ void ProfileVoice::frame(const VoiceInput &in, SynthFrame &f) const
     // (tone voice gain 220, harmonic voice gain = harmonics setting, each with the level rule)
     const float bright = in.shaper ? in.shaper->brightness() : 0.f;
     const float g0 = maxGain(f.hz) / 128.f;
-    const float g5 = (g0 > 0.f) ? g0 * (maxGain(5.f * f.hz) * _p.harmonics) / (maxGain(f.hz) * 220.f) * (1.f + BRIGHT_BOOST * bright) : 0.f;
+    const float g5 = (g0 > 0.f) ? g0 * (maxGain(5.f * f.hz) * _p.timbre) / (maxGain(f.hz) * 220.f) * (1.f + BRIGHT_BOOST * bright) : 0.f;
     const float norm = std::max(1.f, g0 + g5);   // peak never above full scale
     for (int k = 0; k < NH; k++) { f.harm[k] = 0.f; }
     f.harm[0] = g0 / norm * FULL;
@@ -141,7 +140,7 @@ void ProfileVoice::frame(const VoiceInput &in, SynthFrame &f) const
 
 // ------------------------------------------------------------------ TableVoice
 // Timbre, rhythm and breathing from the tables, everything else from the tone style:
-// pitch (center, variation, response, range), dual tone, chopping, harmonics level and sink tone.
+// pitch (center, variation, response, range), dual tone, chopping and sink tone.
 void TableVoice::frame(const VoiceInput &in, SynthFrame &f) const
 {
     const VoiceTables &V = _t;
@@ -208,11 +207,10 @@ void TableVoice::frame(const VoiceInput &in, SynthFrame &f) const
     const float tf = pos - t;
     const float gH = gain * V.harmGain;
     const float wS = gH * (1.f - mix), wC = gH * mix * (1.f - gl), wG = gH * mix * gl;
-    const float over = _p.harmonics / (float)FULL_HARM;   // harmonics setting: overtones from none to the table level
     for (int k = 0; k < NH; k++) {
         const int i0 = t * NH + k, i1 = i0 + NH;
-        f.harm[k] = ((k == 0) ? 1.f : over) * (wS * (V.harmSink[i0] + (V.harmSink[i1] - V.harmSink[i0]) * tf)
+        f.harm[k] = wS * (V.harmSink[i0] + (V.harmSink[i1] - V.harmSink[i0]) * tf)
                   + wC * (V.harmClimb[i0] + (V.harmClimb[i1] - V.harmClimb[i0]) * tf)
-                  + wG * (V.harmGlanz[i0] + (V.harmGlanz[i1] - V.harmGlanz[i0]) * tf));
+                  + wG * (V.harmGlanz[i0] + (V.harmGlanz[i1] - V.harmGlanz[i0]) * tf);
     }
 }

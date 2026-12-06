@@ -10,8 +10,8 @@
 
 // Vario voices: describe what the vario tone sounds like, as one SynthFrame per update.
 // Both voices follow the tone style settings (center frequency, tone variation, response, range,
-// chopping, dual tone, harmonics, sink tone); they differ in timbre and beep rhythm:
-//  - ProfileVoice: pure sine plus the 5th harmonic, rhythm of the sequencer tone, no tables.
+// chopping, dual tone, sink tone); the timbre setting picks the voice:
+//  - ProfileVoice: Sine timbre, pure sine plus the 5th harmonic at the set level, rhythm of the sequencer tone, no tables.
 //  - TableVoice:   harmonic sets, beep shape, rhythm and breathing from tables (the "Pur" timbre).
 
 #include "VarioSynth.h"
@@ -36,7 +36,7 @@ public:
         float factor = 1.f;       // response exponent
         float range = 5.f;        // vario range in m/s (S2F: 5 units)
         bool  dual = false;       // dual tone (di/da)
-        int   harmonics = 21;     // overtone level, as e_audio_harmonics (21 = full)
+        int   timbre = 28;        // timbre: level of the 5th harmonic, as e_audio_harmonics, or pur
         bool  breathe = false;    // breathing sink tone instead of a steady one
         float trendSt = 0.f;      // pitch slide per m/s^2 within the beep, semitones (0 = off)
     };

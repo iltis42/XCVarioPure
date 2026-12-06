@@ -828,12 +828,12 @@ void Audio::applySetup() {
     vp.factor = audio_factor.get();
     vp.range = _range;
     vp.dual = dual_tone.get() != 0;
-    vp.harmonics = audio_harmonics.get();
+    vp.timbre = audio_timbre.get();
     vp.breathe = audio_sink_tone.get() == AUD_SINK_BREATHING;
     vp.trendSt = full ? .5f : 0.f;
     PROFILE_VOICE.configure(vp);
     PUR_VOICE.configure(vp);
-    const VarioVoice *voice = (audio_voice.get() == AUD_VOICE_PUR) ? static_cast<const VarioVoice*>(&PUR_VOICE) : &PROFILE_VOICE;
+    const VarioVoice *voice = (audio_timbre.get() == AUD_TIMBRE_PUR) ? static_cast<const VarioVoice*>(&PUR_VOICE) : &PROFILE_VOICE;
     if ( voice != vario_voice ) {
         pending_voice = voice; // taken over by the audio task after a short fade out
     }
@@ -911,7 +911,7 @@ void Audio::updateAudioMode()
     // the dead band also implements the sink mute: it then reaches down beyond the range
     if (CRMOD.audioIsVario()) {
         _deadband_p = deadband.get();
-        _deadband_n = audio_mute_sink.get() ? -_range-1 : -deadband.get();
+        _deadband_n = (audio_sink_tone.get() == AUD_SINK_NONE) ? -_range-1 : -deadband.get();
     }
     else {
         _deadband_p = s2f_deadband.get()/10;

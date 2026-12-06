@@ -478,14 +478,13 @@ SetupNG<float>  		default_volume( "DEFAULT_VOL", 15.0, USER_RST, SYNC_BIDIR, PER
 SetupNG<float>          alarm_volraise( "FLARM_VOL", 40, USER_RST, SYNC_BIDIR, PERSISTENT, change_audio, quantity_t::QUANT_NONE, &percentage_limits);
 SetupNG<int>  			audio_split_vol( "AUD_SPLIT", 0, USER_RST, SYNC_BIDIR, PERSISTENT, change_audio );
 SetupNG<int>  			audio_range( "AUDIO_RANGE" , AUDIO_RANGE_5_MS, USER_RST, SYNC_BIDIR, PERSISTENT, change_audio );
-SetupNG<float>  		center_freq( "AUDIO_CENTER_F", 500.0, USER_RST, SYNC_BIDIR, PERSISTENT, change_audio, quantity_t::QUANT_NONE, LIMITS(200.0, 2000.0, 10.0));
+SetupNG<float>  		center_freq( "AUDIO_CENTER_F", 520.0, USER_RST, SYNC_BIDIR, PERSISTENT, change_audio, quantity_t::QUANT_NONE, LIMITS(200.0, 2000.0, 10.0));
 SetupNG<float>  		tone_var( "OCTAVES", 2.0, USER_RST, SYNC_BIDIR, PERSISTENT, change_audio, quantity_t::QUANT_NONE, LIMITS(1.2, 4, 0.05));
 SetupNG<int>  			dual_tone( "DUAL_TONE", 0, USER_RST, SYNC_BIDIR, PERSISTENT, change_audio );
 SetupNG<int>  			chopping_mode( "CHOPPING_MODE", BOTH_CHOP, USER_RST, SYNC_BIDIR, PERSISTENT, change_audio );
-SetupNG<int>  			audio_harmonics( "AUD_HARMONICS" , AUD_HARM_HIGH, USER_RST, SYNC_BIDIR, PERSISTENT, change_audio );
-SetupNG<int>  			audio_voice( "AUDVOICE" , AUD_VOICE_PROFILE, USER_RST, SYNC_BIDIR, PERSISTENT, change_audio ); // tone from the settings, or the Pur tables
-SetupNG<int>  			audio_sink_tone( "AUDSINK" , AUD_SINK_STEADY, USER_RST, SYNC_BIDIR, PERSISTENT, change_audio );
-SetupNG<float>		    audio_factor( "AUDIO_FACTOR", 1, USER_RST, SYNC_NONE, PERSISTENT, change_audio, quantity_t::QUANT_NONE, LIMITS(0.1, 2, 0.025));
+SetupNG<int>  			audio_timbre( "AUD_HARMONICS" , AUD_TIMBRE_PUR, USER_RST, SYNC_BIDIR, PERSISTENT, change_audio ); // vario timbre, e_audio_harmonics
+SetupNG<int>  			audio_sink_tone( "AUDISS" , AUD_SINK_BREATHING, USER_RST, SYNC_BIDIR, PERSISTENT, change_audio );
+SetupNG<float>		    audio_factor( "AUDIO_FACTOR", 0.5, USER_RST, SYNC_NONE, PERSISTENT, change_audio, quantity_t::QUANT_NONE, LIMITS(0.1, 2, 0.025));
 SetupNG<float>  		deadband( "DEADBAND", 0.3, USER_RST, SYNC_BIDIR, PERSISTENT, change_audio, quantity_t::QUANT_VSPEED, LIMITS(.0, 5.0, 0.1));
 SetupNG<int>  			deadband_depth( "AUDDBDEPTH", AUD_DB_SILENT, USER_RST, SYNC_BIDIR, PERSISTENT, change_audio ); // dB quieter inside the vario dead band while circling, 0 = silent
 
@@ -602,7 +601,6 @@ SetupNG<int> 			wk_label_4( "WK_LBL_4", 0, FACTORY_RST, SYNC_BIDIR, PERSISTENT, 
 SetupNG<int> 			wk_label_5( "WK_LBL_5", 0, FACTORY_RST, SYNC_BIDIR, PERSISTENT, flap_update_act );
 SetupNG<int> 			wk_label_6( "WK_LBL_6", 0, FACTORY_RST, SYNC_BIDIR, PERSISTENT, flap_update_act );
 SetupNG<float> 			flap_takeoff("FLAPTOp", 0,  FACTORY_RST, SYNC_BIDIR, PERSISTENT, nullptr, quantity_t::QUANT_NONE, LIMITS(0, 6, 1));
-SetupNG<int> 			audio_mute_sink( "AUDISS", 0, FACTORY_RST, SYNC_BIDIR, PERSISTENT, change_audio );
 SetupNG<int> 			audio_mute_gen( "AUDISG", AUDIO_ON, USER_RST, SYNC_NONE, PERSISTENT, change_audio );
 SetupNG<int> 			audio_adaptive( "AUDADAPT", AUD_ADAPT_OFF, USER_RST, SYNC_NONE, PERSISTENT, change_audio ); // context dependent vario tone (VarioShaper)
 SetupNG<float> 			audio_steady_db( "AUDSTEADYDB", 3.0, USER_RST, SYNC_NONE, PERSISTENT, change_audio, quantity_t::QUANT_NONE, LIMITS(0.0, 6.0, 0.5));
