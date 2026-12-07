@@ -180,7 +180,7 @@ void audio_menu_create_tonestyle(SetupMenu *top) { // dynamic!
         top->addEntry(tch);
 
         SetupMenuSelect *tharm = new SetupMenuSelect("Timbre", RST_NONE, set_parent_dirty, &audio_timbre);
-        tharm->setHelp("Sine with no, some, more or much of the 5th harmonic, or Pur: rich harmonic sets, soft beep shape and rhythm of the Klar tone");
+        tharm->setHelp("Sine with no, some, more or much 5th harmonic, or Pur: rich harmonics, soft beep shape and Klar rhythm");
         tharm->addEntry("Sine", AUD_TIMBRE_SINE);
         tharm->addEntry("Harmonics", AUD_TIMBRE_MED);
         tharm->addEntry("Sparky", AUD_TIMBRE_HIGH);
@@ -212,8 +212,7 @@ static int update_adaptive_buzz(SetupMenuSelect *p) {
 
 void audio_menu_create_adaptive(SetupMenu *top) {
     SetupMenuSelect *mode = new SetupMenuSelect("Mode", RST_NONE, update_adaptive_buzz, &audio_adaptive);
-    mode->setHelp("Quieter on a long steady value and when flying slowly, brighter sink tone at speed, pitch lift on increasing climb, "
-        "soft S2F dead band edges with a pause when the command changes side");
+    mode->setHelp("Quieter when steady and slow, brighter sink tone at speed, pitch lift on rising climb, soft S2F dead band edges");
     for (const auto &m : adaptive_mode) {
         mode->addEntry(m.data());
     }
