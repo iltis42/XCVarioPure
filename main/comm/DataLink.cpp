@@ -35,6 +35,17 @@
 #include "logdefnone.h"
 
 #include <array>
+#include <cstring>
+
+class GpsBn80Plugin final : public NmeaPlugin
+{
+public:
+    explicit GpsBn80Plugin(NmeaPrtcl &nr) : NmeaPlugin(nr, GPS_BN80_P, false) {}
+    const ParserEntry* getPT() const override {
+        static const ParserEntry end[] = {{Key{}, ParserInfo{}}};
+        return end;
+    }
+};
 
 DataLink::DataLink(int listen_port, int itfid) :
     _itf_id(ItfTarget((InterfaceId)itfid,listen_port))
@@ -209,6 +220,12 @@ EnumList DataLink::addProtocol(ProtocolType ptyp, DeviceId did, int sendport)
         tmp = _nmea;
         break;
     }
+    case GPS_BN80_P:
+        ESP_LOGI(FNAME, "New GPS BN 80 (NMEA stream + parallel UBX monitor)");
+        enforceNmea(did, sendport, ptyp);
+        _nmea->addPlugin(new GpsBn80Plugin(*_nmea));
+        tmp = _nmea;
+        break;
     case TEST_P:
         ESP_LOGI(FNAME, "New Test Proto");
         // tmp = new TestQuery(did, sendport, _sm, *this); todo, test proto does not fit into scheme any more
@@ -300,6 +317,9 @@ void DataLink::process(const char *packet, int len)
         // plenty of use case options, none right now
         return;
     }
+    // Inspect the raw stream in parallel; the NMEA parser still receives every byte.
+    feedGpsBn80Ubx(reinterpret_cast<const uint8_t*>(packet), len);
+
     // if ( _active->isBinary() ) {
     //     ESP_LOGI(FNAME, "dev %d", _active->getDeviceId());
     //     ESP_LOG_BUFFER_HEXDUMP(FNAME, packet, len, ESP_LOG_INFO);
@@ -329,6 +349,86 @@ void DataLink::process(const char *packet, int len)
         }
         len -= control.pcount;
         packet += control.pcount;
+    }
+}
+
+
+void DataLink::startGpsBn80VersionQuery(int sendport)
+{
+    if (_gps_bn80_query_sent) return;
+    static constexpr char request[] = {char(0xB5), char(0x62), char(0x0A), char(0x04),
+                                       char(0x00), char(0x00), char(0x0E), char(0x34)};
+    Message *msg = DEV::acqMessage(GPS_BN80_DEV, sendport);
+    if (!msg) {
+        ESP_LOGW(FNAME, "GPS BN 80: no message buffer for MON-VER request");
+        return;
+    }
+    msg->buffer.assign(request, sizeof(request));
+    if (DEV::Send(msg)) {
+        _gps_bn80_query_sent = true;
+        ESP_LOGI(FNAME, "GPS BN 80: UBX-MON-VER request sent");
+    }
+}
+
+void DataLink::resetGpsBn80Ubx()
+{
+    _ubx_state = UbxState::Sync1;
+    _ubx_len = _ubx_pos = 0;
+    _ubx_ck_a = _ubx_ck_b = 0;
+}
+
+void DataLink::feedGpsBn80Ubx(const uint8_t *data, int len)
+{
+    auto checksum = [this](uint8_t b) {
+        _ubx_ck_a = uint8_t(_ubx_ck_a + b);
+        _ubx_ck_b = uint8_t(_ubx_ck_b + _ubx_ck_a);
+    };
+    for (int i = 0; i < len; ++i) {
+        const uint8_t b = data[i];
+        switch (_ubx_state) {
+        case UbxState::Sync1:
+            if (b == 0xB5) _ubx_state = UbxState::Sync2;
+            break;
+        case UbxState::Sync2:
+            if (b == 0x62) {
+                _ubx_ck_a = _ubx_ck_b = 0;
+                _ubx_state = UbxState::Class;
+            } else {
+                _ubx_state = (b == 0xB5) ? UbxState::Sync2 : UbxState::Sync1;
+            }
+            break;
+        case UbxState::Class:
+            _ubx_class = b; checksum(b); _ubx_state = UbxState::Id; break;
+        case UbxState::Id:
+            _ubx_id = b; checksum(b); _ubx_state = UbxState::Len1; break;
+        case UbxState::Len1:
+            _ubx_len = b; checksum(b); _ubx_state = UbxState::Len2; break;
+        case UbxState::Len2:
+            _ubx_len |= uint16_t(b) << 8; checksum(b); _ubx_pos = 0;
+            if (_ubx_len > 4096) resetGpsBn80Ubx();
+            else _ubx_state = (_ubx_len == 0) ? UbxState::CkA : UbxState::Payload;
+            break;
+        case UbxState::Payload:
+            if (_ubx_class == 0x0A && _ubx_id == 0x04 && _ubx_pos < sizeof(_ubx_version))
+                _ubx_version[_ubx_pos] = char(b);
+            checksum(b);
+            if (++_ubx_pos >= _ubx_len) _ubx_state = UbxState::CkA;
+            break;
+        case UbxState::CkA:
+            if (b == _ubx_ck_a) _ubx_state = UbxState::CkB;
+            else resetGpsBn80Ubx();
+            break;
+        case UbxState::CkB:
+            if (b == _ubx_ck_b && _ubx_class == 0x0A && _ubx_id == 0x04 &&
+                _ubx_len >= 40 && ((_ubx_len - 40) % 30) == 0) {
+                char sw[31] = {}, hw[11] = {};
+                memcpy(sw, _ubx_version, 30);
+                memcpy(hw, _ubx_version + 30, 10);
+                ESP_LOGI(FNAME, "GPS BN 80 firmware: SW=%s HW=%s", sw, hw);
+            }
+            resetGpsBn80Ubx();
+            break;
+        }
     }
 }
 
