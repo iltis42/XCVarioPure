@@ -741,3 +741,4 @@ SetupNG<DeviceNVS>		radio_host_setup("NAVIRADIO", DeviceNVS(), FACTORY_RST );
 SetupNG<DeviceNVS>		krt_devsetup("KRTRADIO", DeviceNVS(), FACTORY_RST );
 SetupNG<DeviceNVS>		atr_devsetup("ATRIRADIO", DeviceNVS(), FACTORY_RST );
 SetupNG<DeviceNVS>		temp_devsetup("TEMPDEV", DeviceNVS(), FACTORY_RST );
+SetupNG<DeviceNVS>		gps_bn80_devsetup("GPSBN80", DeviceNVS(), FACTORY_RST );
