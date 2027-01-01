@@ -51,10 +51,20 @@ DataLink::DataLink(int listen_port, int itfid) :
     _itf_id(ItfTarget((InterfaceId)itfid,listen_port))
 {
     _route_mutex = xSemaphoreCreateMutex();
+    _gps_bn80_query_timer = xTimerCreate("bn80ver", pdMS_TO_TICKS(500), pdFALSE,
+                                         this, &DataLink::gpsBn80VersionTimerCallback);
+    if (!_gps_bn80_query_timer) {
+        ESP_LOGE("GPS_BN80", "Could not create MON-VER query timer");
+    }
 }
 
 DataLink::~DataLink()
 {
+    if (_gps_bn80_query_timer) {
+        xTimerStop(_gps_bn80_query_timer, 0);
+        xTimerDelete(_gps_bn80_query_timer, 0);
+        _gps_bn80_query_timer = nullptr;
+    }
     for (ProtocolItf* it : std::array<ProtocolItf*, 2>{_nmea, _binary}) {
         if ( it ) {
             delete it;
@@ -329,6 +339,12 @@ void DataLink::process(const char *packet, int len)
         return;
     }
 
+    // Arm the version query when the first bytes arrive after the BN-80 is connected.
+    if (_did == GPS_BN80_DEV && hasProtocol(GPS_BN80_P) && !_gps_bn80_query_started) {
+        ProtocolItf *bn80 = getProtocol(GPS_BN80_P);
+        if (bn80) startGpsBn80VersionQuery(bn80->getSendPort());
+    }
+
     // Inspect the raw stream in parallel; the NMEA parser still receives every byte.
     feedGpsBn80Ubx(reinterpret_cast<const uint8_t*>(packet), len);
 
@@ -367,21 +383,48 @@ void DataLink::process(const char *packet, int len)
 
 void DataLink::startGpsBn80VersionQuery(int sendport)
 {
-    if (_gps_bn80_query_sent) return;
+    if (_gps_bn80_query_started || !_gps_bn80_query_timer) return;
+    _gps_bn80_query_started = true;
+    _gps_bn80_sendport = sendport;
+    _gps_bn80_query_attempts = 0;
+    _gps_bn80_query_received = false;
+    ESP_LOGI("GPS_BN80", "First RX detected; scheduling MON-VER query in 500 ms (port=%d)",
+             sendport);
+    if (xTimerStart(_gps_bn80_query_timer, 0) != pdPASS) {
+        ESP_LOGW("GPS_BN80", "Could not start MON-VER query timer");
+        _gps_bn80_query_started = false;
+    }
+}
+
+void DataLink::gpsBn80VersionTimerCallback(TimerHandle_t timer)
+{
+    auto *self = static_cast<DataLink*>(pvTimerGetTimerID(timer));
+    if (!self || self->_gps_bn80_query_received) return;
+
+    self->sendGpsBn80VersionQuery();
+    if (!self->_gps_bn80_query_received && self->_gps_bn80_query_attempts < 3) {
+        xTimerChangePeriod(timer, pdMS_TO_TICKS(2000), 0);
+    }
+}
+
+void DataLink::sendGpsBn80VersionQuery()
+{
+    if (_gps_bn80_query_received || _gps_bn80_query_attempts >= 3) return;
     static constexpr char request[] = {char(0xB5), char(0x62), char(0x0A), char(0x04),
                                        char(0x00), char(0x00), char(0x0E), char(0x34)};
-    Message *msg = DEV::acqMessage(GPS_BN80_DEV, sendport);
+    Message *msg = DEV::acqMessage(GPS_BN80_DEV, _gps_bn80_sendport);
     if (!msg) {
-        ESP_LOGW(FNAME, "GPS BN 80: no message buffer for MON-VER request");
+        ESP_LOGW("GPS_BN80", "No message buffer for MON-VER request (attempt %u)",
+                 static_cast<unsigned>(_gps_bn80_query_attempts + 1));
         return;
     }
     msg->buffer.assign(request, sizeof(request));
-    ESP_LOGI("GPS_BN80_TX", "Queue UBX-MON-VER request: port=%d len=%u",
-             sendport, static_cast<unsigned>(sizeof(request)));
+    ++_gps_bn80_query_attempts;
+    ESP_LOGI("GPS_BN80_TX", "Queue MON-VER request attempt %u/3: port=%d",
+             static_cast<unsigned>(_gps_bn80_query_attempts), _gps_bn80_sendport);
     ESP_LOG_BUFFER_HEXDUMP("GPS_BN80_TX", request, sizeof(request), ESP_LOG_INFO);
-    if (DEV::Send(msg)) {
-        _gps_bn80_query_sent = true;
-        ESP_LOGI("GPS_BN80_TX", "UBX-MON-VER request queued");
+    if (!DEV::Send(msg)) {
+        ESP_LOGW("GPS_BN80_TX", "Could not queue MON-VER request");
     }
 }
 
@@ -439,6 +482,8 @@ void DataLink::feedGpsBn80Ubx(const uint8_t *data, int len)
                 char sw[31] = {}, hw[11] = {};
                 memcpy(sw, _ubx_version, 30);
                 memcpy(hw, _ubx_version + 30, 10);
+                _gps_bn80_query_received = true;
+                if (_gps_bn80_query_timer) xTimerStop(_gps_bn80_query_timer, 0);
                 ESP_LOGI(FNAME, "GPS BN 80 firmware: SW=%s HW=%s", sw, hw);
             }
             resetGpsBn80Ubx();
