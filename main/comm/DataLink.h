@@ -14,6 +14,7 @@
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
+#include <freertos/timers.h>
 
 #include <set>
 
@@ -63,6 +64,8 @@ private:
     void enforceNmea(DeviceId did, int sendport, ProtocolType ptyp);
     void feedGpsBn80Ubx(const uint8_t *data, int len);
     void resetGpsBn80Ubx();
+    static void gpsBn80VersionTimerCallback(TimerHandle_t timer);
+    void sendGpsBn80VersionQuery();
 
 private:
     ProtocolItf *_active = nullptr; // the currently used one
@@ -79,7 +82,11 @@ private:
     mutable SemaphoreHandle_t _route_mutex;
     // number of devices refering to this data link
     int _dev_count = 0; // only the last removed devices can delete the data link
-    bool _gps_bn80_query_sent = false;
+    TimerHandle_t _gps_bn80_query_timer = nullptr;
+    bool _gps_bn80_query_started = false;
+    bool _gps_bn80_query_received = false;
+    uint8_t _gps_bn80_query_attempts = 0;
+    int _gps_bn80_sendport = 0;
     enum class UbxState : uint8_t { Sync1, Sync2, Class, Id, Len1, Len2, Payload, CkA, CkB };
     UbxState _ubx_state = UbxState::Sync1;
     uint8_t _ubx_class = 0, _ubx_id = 0, _ubx_ck_a = 0, _ubx_ck_b = 0;
