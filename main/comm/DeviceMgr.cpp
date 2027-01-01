@@ -545,11 +545,6 @@ Device* DeviceManager::addDevice(DeviceId did, ProtocolType proto, int listen_po
     }
     refreshRouteCache();
 
-    // Start the one-shot UBX-MON-VER request only after the device is routable.
-    if (did == GPS_BN80_DEV && proto == GPS_BN80_P && dev->_link) {
-        dev->_link->startGpsBn80VersionQuery(send_port);
-    }
-
     if ( nvsave ) {
         const DeviceAttributes &da = getDevAttr(did); // grab first hit with nvs entry
         if ( da.nvsetup && dev ) {
