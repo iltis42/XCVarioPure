@@ -322,7 +322,7 @@ void DataLink::process(const char *packet, int len)
 
     // if ( _active->isBinary() ) {
     //     ESP_LOGI(FNAME, "dev %d", _active->getDeviceId());
-    //     ESP_LOG_BUFFER_HEXDUMP(FNAME, packet, len, ESP_LOG_INFO);
+    //     ESP_LOG_BUFFER_HEXDUMP("GPS_BN80", packet, len, ESP_LOG_INFO);
     // } else {
     //     std::string str(packet, len);
     //     ESP_LOGI(FNAME, "%d> %s", _active->getDeviceId(), str.c_str());
