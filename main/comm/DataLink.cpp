@@ -314,7 +314,7 @@ void DataLink::process(const char *packet, int len)
 
     // Focused BN-80 routing diagnostic; keep this before all early returns.
     const bool bn80_protocol = hasProtocol(GPS_BN80_P);
-    ESP_LOGI("GPS_BN80", "RX entry: did=%d active=%p active_did=%d active_binary=%d "
+    esp_log_write(ESP_LOG_INFO, "GPS_BN80", "RX entry: did=%d active=%p active_did=%d active_binary=%d "
              "bn80_protocol=%d packet=%p len=%d",
              static_cast<int>(_did),
              static_cast<void*>(_active),
@@ -385,17 +385,17 @@ void DataLink::startGpsBn80VersionQuery(int sendport)
                                              this, &DataLink::gpsBn80VersionTimerCallback);
     }
     if (!_gps_bn80_query_timer) {
-        ESP_LOGE("GPS_BN80", "Could not create MON-VER query timer");
+        esp_log_write(ESP_LOG_ERROR, "GPS_BN80", "Could not create MON-VER query timer");
         return;
     }
     _gps_bn80_query_started = true;
     _gps_bn80_sendport = sendport;
     _gps_bn80_query_attempts = 0;
     _gps_bn80_query_received = false;
-    ESP_LOGI("GPS_BN80", "First RX detected; scheduling MON-VER query in 500 ms (port=%d)",
-             sendport);
+    esp_log_write(ESP_LOG_INFO, "GPS_BN80", "First RX detected; scheduling MON-VER query in 500 ms (port=%d)",
+                   sendport);
     if (xTimerStart(_gps_bn80_query_timer, 0) != pdPASS) {
-        ESP_LOGW("GPS_BN80", "Could not start MON-VER query timer");
+        esp_log_write(ESP_LOG_WARN, "GPS_BN80", "Could not start MON-VER query timer");
         _gps_bn80_query_started = false;
     }
 }
@@ -419,16 +419,16 @@ void DataLink::sendGpsBn80VersionQuery()
     ++_gps_bn80_query_attempts;
     Message *msg = DEV::acqMessage(GPS_BN80_DEV, _gps_bn80_sendport);
     if (!msg) {
-        ESP_LOGW("GPS_BN80", "No message buffer for MON-VER request (attempt %u)",
-                 static_cast<unsigned>(_gps_bn80_query_attempts));
+        esp_log_write(ESP_LOG_WARN, "GPS_BN80", "No message buffer for MON-VER request (attempt %u)",
+                      static_cast<unsigned>(_gps_bn80_query_attempts));
         return;
     }
     msg->buffer.assign(request, sizeof(request));
-    ESP_LOGI("GPS_BN80_TX", "Queue MON-VER request attempt %u/3: port=%d",
-             static_cast<unsigned>(_gps_bn80_query_attempts), _gps_bn80_sendport);
+    esp_log_write(ESP_LOG_INFO, "GPS_BN80_TX", "Queue MON-VER request attempt %u/3: port=%d",
+                  static_cast<unsigned>(_gps_bn80_query_attempts), _gps_bn80_sendport);
     ESP_LOG_BUFFER_HEXDUMP("GPS_BN80_TX", request, sizeof(request), ESP_LOG_INFO);
     if (!DEV::Send(msg)) {
-        ESP_LOGW("GPS_BN80_TX", "Could not queue MON-VER request");
+        esp_log_write(ESP_LOG_WARN, "GPS_BN80_TX", "Could not queue MON-VER request");
     }
 }
 
