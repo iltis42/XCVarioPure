@@ -39,7 +39,8 @@ enum DeviceId : uint8_t
     FLAP_SENS_DEV,
     GEAR_SENS_DEV,
     TEST_DEV,
-    TEST_DEV2
+    TEST_DEV2,
+    GPS_BN80_DEV
 };
 
 
@@ -70,7 +71,8 @@ enum ProtocolType : uint8_t
     SEEYOU_P, // <- 20
     XCVSENS_P,
     GPIO_P,
-    TEST_P
+    TEST_P,
+    GPS_BN80_P
 };
 // old ones .. P_EYE_PEYA, P_EYE_PEYI
 

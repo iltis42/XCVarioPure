@@ -33,6 +33,7 @@ public:
     bool hasProtocol(ProtocolType ptyp) const;
     void removeProtocol(ProtocolType ptyp);
     void process(const char *packet, int len);
+    void startGpsBn80VersionQuery(int sendport);
     ProtocolItf *goBIN();
     void goNMEA();
     void switchProtocol();
@@ -60,6 +61,8 @@ private:
     // helpers
     void doForward(DeviceId src_dev);
     void enforceNmea(DeviceId did, int sendport, ProtocolType ptyp);
+    void feedGpsBn80Ubx(const uint8_t *data, int len);
+    void resetGpsBn80Ubx();
 
 private:
     ProtocolItf *_active = nullptr; // the currently used one
@@ -76,5 +79,11 @@ private:
     mutable SemaphoreHandle_t _route_mutex;
     // number of devices refering to this data link
     int _dev_count = 0; // only the last removed devices can delete the data link
+    bool _gps_bn80_query_sent = false;
+    enum class UbxState : uint8_t { Sync1, Sync2, Class, Id, Len1, Len2, Payload, CkA, CkB };
+    UbxState _ubx_state = UbxState::Sync1;
+    uint8_t _ubx_class = 0, _ubx_id = 0, _ubx_ck_a = 0, _ubx_ck_b = 0;
+    uint16_t _ubx_len = 0, _ubx_pos = 0;
+    char _ubx_version[40] = {};
 
 };
