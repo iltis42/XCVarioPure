@@ -152,6 +152,7 @@ constexpr std::pair<DeviceId, DeviceAttributes> DEVATTR[] = {
     {DeviceId::RADIO_ATR833_DEV, {"ATR833", {{S2_RS232}}, {{ATR833_REMOTE_P}, 1}, 0, IS_SEL, &atr_devsetup}},
 #endif
     {DeviceId::TEMPSENS_DEV, {"Temp. Sensor", {{OW_BUS}}, {{NO_ONE}, 0}, 0, IS_SEL, &temp_devsetup}},
+    {DeviceId::GPS_BN80_DEV, {"GPS BN 80", {{S1_RS232, S2_RS232}}, {{GPS_BN80_P}, 1}, SM_GPS_BN80, IS_SEL, nullptr}},
 };
 
 // Lookup functions
@@ -239,6 +240,7 @@ constexpr std::pair<ProtocolType, std::string_view> PRTCLS[] = {
     {ATR833_REMOTE_P, "ATR833"},
     {XCVQUERY_P, "XCV Query"},
     {GPIO_P, "Signal"},
+    {GPS_BN80_P, "GPS BN 80"},
 };
 
 std::string_view DeviceManager::getPrtclName(ProtocolType pid) {
@@ -530,6 +532,11 @@ Device* DeviceManager::addDevice(DeviceId did, ProtocolType proto, int listen_po
         _interface_map[itf->getId()] = itf;
     }
     refreshRouteCache();
+
+    // Start the one-shot UBX-MON-VER request only after the device is routable.
+    if (did == GPS_BN80_DEV && proto == GPS_BN80_P && dev->_link) {
+        dev->_link->startGpsBn80VersionQuery(send_port);
+    }
 
     if ( nvsave ) {
         const DeviceAttributes &da = getDevAttr(did); // grab first hit with nvs entry
@@ -966,6 +973,9 @@ void DeviceManager::EnforceIntfConfig(InterfaceId iid, DeviceId did)
         case FLARM_HOST_DEV:
         case RADIO_REMOTE_DEV:
             itf->ConfigureIntf(SM_XCTNAV_S3); // load XCTouchNav serial default profile
+            break;
+        case GPS_BN80_DEV:
+            itf->ConfigureIntf(SM_GPS_BN80); // 57600 baud, RS232 standard
             break;
         case RADIO_KRT2_DEV:
         case RADIO_ATR833_DEV:
