@@ -270,8 +270,20 @@ static int tt_snd(Message *msg)
     int plsrety = 0;
     if (itf)
     {
+        const bool gps_bn80_tx = msg->target_id == GPS_BN80_DEV;
+        if (gps_bn80_tx) {
+            ESP_LOGI("GPS_BN80_TX", "UART TX attempt: interface=%s port=%d len=%d",
+                     itf->getStringId(), port, len);
+            if (len > 0) {
+                ESP_LOG_BUFFER_HEXDUMP("GPS_BN80_TX", msg->buffer.data(), len, ESP_LOG_INFO);
+            }
+        }
         ESP_LOGD(FNAME, "send %s/%d NMEA len %d, msg: %s", itf->getStringId(), port, len, msg->buffer.c_str());
         plsrety = itf->Send(msg->buffer.c_str(), len, port);
+        if (gps_bn80_tx) {
+            ESP_LOGI("GPS_BN80_TX", "UART TX result: return=%d remaining=%u",
+                     plsrety, static_cast<unsigned>(msg->buffer.size()));
+        }
         if ( plsrety > 0 ) {
             ESP_LOGD(FNAME, "reshedule message %d/%d", len, msg->buffer.length());
             msg->buffer.erase(0, len); // chop sent bytes off
@@ -1146,8 +1158,10 @@ Message* plsMessage(RoutingTarget target)
 Message* acqMessage(DeviceId target_id, int port)
 {
     Message* m = MP.getOne();
-    m->target_id = target_id;
-    m->port = port;
+    if (m) {
+        m->target_id = target_id;
+        m->port = port;
+    }
     return m;
 }
 
