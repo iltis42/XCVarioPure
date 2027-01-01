@@ -34,13 +34,14 @@ constexpr TickType_t STALE_TIME = pdMS_TO_TICKS(500);
 constexpr TickType_t LOCKED_STALE_TIME = pdMS_TO_TICKS(2000);
 constexpr TickType_t QUIET_RESET = pdMS_TO_TICKS(2000);
 
-// enumeration is: SM_FLARM, SM_RADIO, SM_XCTNAV_S3, SM_OPENVARIO
+// enumeration is: SM_FLARM, SM_RADIO, SM_XCTNAV_S3, SM_OPENVARIO, SM_GPS_BN80
 static constexpr std::array<t_serial_cfg, NR_OF_SER_PROFILES> sm_serial_config = {{
     // baud,      polarity,   pinswp, tx enable
     {BAUD_19200, RS232_TTL, false, true},
     {BAUD_9600, RS232_TTL, false, true},
     {BAUD_38400, RS232_TTL, true, true},
-    {BAUD_19200, RS232_TTL, false, true}}};
+    {BAUD_19200, RS232_TTL, false, true},
+    {BAUD_57600, RS232_NORMAL, false, true}}};
 
 static constexpr std::array<std::string_view, 3> MEMOS = {"S0", "S1", "S2"};
 
