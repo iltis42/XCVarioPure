@@ -307,6 +307,17 @@ void DataLink::process(const char *packet, int len)
         DM->monitorString(DIR_RX, _active && _active->isBinary(), packet, len);
     }
 
+    // Temporary diagnostics must run before the _active/packet early returns.
+    ESP_LOGI("DATALINK", "process: active=%p device=%d binary=%d packet=%p len=%d",
+             static_cast<void*>(_active),
+             _active ? static_cast<int>(_active->getDeviceId()) : -1,
+             _active ? static_cast<int>(_active->isBinary()) : 0,
+             static_cast<const void*>(packet),
+             len);
+    if (packet != nullptr && len > 0) {
+        ESP_LOG_BUFFER_HEXDUMP("DATALINK", packet, len, ESP_LOG_INFO);
+    }
+
     if (_active == nullptr) {
         return;
     }
@@ -317,13 +328,6 @@ void DataLink::process(const char *packet, int len)
         // plenty of use case options, none right now
         return;
     }
-    // Temporary DataLink diagnostics: identify the active protocol/device and dump RX data.
-    ESP_LOGI("DATALINK", "RX: active=%p device=%d binary=%d len=%d",
-             static_cast<void*>(_active),
-             _active ? static_cast<int>(_active->getDeviceId()) : -1,
-             _active ? static_cast<int>(_active->isBinary()) : 0,
-             len);
-    ESP_LOG_BUFFER_HEXDUMP("DATALINK", packet, len, ESP_LOG_INFO);
 
     // Inspect the raw stream in parallel; the NMEA parser still receives every byte.
     feedGpsBn80Ubx(reinterpret_cast<const uint8_t*>(packet), len);
