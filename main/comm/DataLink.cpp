@@ -376,9 +376,12 @@ void DataLink::startGpsBn80VersionQuery(int sendport)
         return;
     }
     msg->buffer.assign(request, sizeof(request));
+    ESP_LOGI("GPS_BN80_TX", "Queue UBX-MON-VER request: port=%d len=%u",
+             sendport, static_cast<unsigned>(sizeof(request)));
+    ESP_LOG_BUFFER_HEXDUMP("GPS_BN80_TX", request, sizeof(request), ESP_LOG_INFO);
     if (DEV::Send(msg)) {
         _gps_bn80_query_sent = true;
-        ESP_LOGI(FNAME, "GPS BN 80: UBX-MON-VER request sent");
+        ESP_LOGI("GPS_BN80_TX", "UBX-MON-VER request queued");
     }
 }
 
