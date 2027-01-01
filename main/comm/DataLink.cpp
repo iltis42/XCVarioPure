@@ -312,16 +312,17 @@ void DataLink::process(const char *packet, int len)
         DM->monitorString(DIR_RX, _active && _active->isBinary(), packet, len);
     }
 
-    // Temporary diagnostics must run before the _active/packet early returns.
-    ESP_LOGI("DATALINK", "process: active=%p device=%d binary=%d packet=%p len=%d",
+    // Focused BN-80 routing diagnostic; keep this before all early returns.
+    const bool bn80_protocol = hasProtocol(GPS_BN80_P);
+    ESP_LOGI("GPS_BN80", "RX entry: did=%d active=%p active_did=%d active_binary=%d "
+             "bn80_protocol=%d packet=%p len=%d",
+             static_cast<int>(_did),
              static_cast<void*>(_active),
              _active ? static_cast<int>(_active->getDeviceId()) : -1,
              _active ? static_cast<int>(_active->isBinary()) : 0,
+             static_cast<int>(bn80_protocol),
              static_cast<const void*>(packet),
              len);
-    if (packet != nullptr && len > 0) {
-        ESP_LOG_BUFFER_HEXDUMP("DATALINK", packet, len, ESP_LOG_INFO);
-    }
 
     if (_active == nullptr) {
         return;
