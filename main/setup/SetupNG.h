@@ -455,6 +455,7 @@ extern SetupNG<DeviceNVS>	radio_host_setup;
 extern SetupNG<DeviceNVS>	krt_devsetup;
 extern SetupNG<DeviceNVS>	atr_devsetup;
 extern SetupNG<DeviceNVS>	temp_devsetup;
+extern SetupNG<DeviceNVS>	gps_bn80_devsetup;
 
 namespace Units {
 
