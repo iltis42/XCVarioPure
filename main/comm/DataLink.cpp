@@ -51,11 +51,6 @@ DataLink::DataLink(int listen_port, int itfid) :
     _itf_id(ItfTarget((InterfaceId)itfid,listen_port))
 {
     _route_mutex = xSemaphoreCreateMutex();
-    _gps_bn80_query_timer = xTimerCreate("bn80ver", pdMS_TO_TICKS(500), pdFALSE,
-                                         this, &DataLink::gpsBn80VersionTimerCallback);
-    if (!_gps_bn80_query_timer) {
-        ESP_LOGE("GPS_BN80", "Could not create MON-VER query timer");
-    }
 }
 
 DataLink::~DataLink()
@@ -383,7 +378,15 @@ void DataLink::process(const char *packet, int len)
 
 void DataLink::startGpsBn80VersionQuery(int sendport)
 {
-    if (_gps_bn80_query_started || !_gps_bn80_query_timer) return;
+    if (_gps_bn80_query_started) return;
+    if (!_gps_bn80_query_timer) {
+        _gps_bn80_query_timer = xTimerCreate("bn80ver", pdMS_TO_TICKS(500), pdFALSE,
+                                             this, &DataLink::gpsBn80VersionTimerCallback);
+    }
+    if (!_gps_bn80_query_timer) {
+        ESP_LOGE("GPS_BN80", "Could not create MON-VER query timer");
+        return;
+    }
     _gps_bn80_query_started = true;
     _gps_bn80_sendport = sendport;
     _gps_bn80_query_attempts = 0;
@@ -412,14 +415,14 @@ void DataLink::sendGpsBn80VersionQuery()
     if (_gps_bn80_query_received || _gps_bn80_query_attempts >= 3) return;
     static constexpr char request[] = {char(0xB5), char(0x62), char(0x0A), char(0x04),
                                        char(0x00), char(0x00), char(0x0E), char(0x34)};
+    ++_gps_bn80_query_attempts;
     Message *msg = DEV::acqMessage(GPS_BN80_DEV, _gps_bn80_sendport);
     if (!msg) {
         ESP_LOGW("GPS_BN80", "No message buffer for MON-VER request (attempt %u)",
-                 static_cast<unsigned>(_gps_bn80_query_attempts + 1));
+                 static_cast<unsigned>(_gps_bn80_query_attempts));
         return;
     }
     msg->buffer.assign(request, sizeof(request));
-    ++_gps_bn80_query_attempts;
     ESP_LOGI("GPS_BN80_TX", "Queue MON-VER request attempt %u/3: port=%d",
              static_cast<unsigned>(_gps_bn80_query_attempts), _gps_bn80_sendport);
     ESP_LOG_BUFFER_HEXDUMP("GPS_BN80_TX", request, sizeof(request), ESP_LOG_INFO);
