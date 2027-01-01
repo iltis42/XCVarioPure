@@ -317,12 +317,13 @@ void DataLink::process(const char *packet, int len)
         // plenty of use case options, none right now
         return;
     }
-    // GPS BN 80 diagnostics: dump every received byte before protocol parsing.
-    // Restricted to the explicitly configured BN 80 device.
-    if (_active->getDeviceId() == GPS_BN80_DEV) {
-        ESP_LOGI("GPS_BN80", "RX: %d bytes", len);
-        ESP_LOG_BUFFER_HEXDUMP("GPS_BN80", packet, len, ESP_LOG_INFO);
-    }
+    // Temporary DataLink diagnostics: identify the active protocol/device and dump RX data.
+    ESP_LOGI("DATALINK", "RX: active=%p device=%d binary=%d len=%d",
+             static_cast<void*>(_active),
+             _active ? static_cast<int>(_active->getDeviceId()) : -1,
+             _active ? static_cast<int>(_active->isBinary()) : 0,
+             len);
+    ESP_LOG_BUFFER_HEXDUMP("DATALINK", packet, len, ESP_LOG_INFO);
 
     // Inspect the raw stream in parallel; the NMEA parser still receives every byte.
     feedGpsBn80Ubx(reinterpret_cast<const uint8_t*>(packet), len);
