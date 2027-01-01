@@ -152,7 +152,7 @@ constexpr std::pair<DeviceId, DeviceAttributes> DEVATTR[] = {
     {DeviceId::RADIO_ATR833_DEV, {"ATR833", {{S2_RS232}}, {{ATR833_REMOTE_P}, 1}, 0, IS_SEL, &atr_devsetup}},
 #endif
     {DeviceId::TEMPSENS_DEV, {"Temp. Sensor", {{OW_BUS}}, {{NO_ONE}, 0}, 0, IS_SEL, &temp_devsetup}},
-    {DeviceId::GPS_BN80_DEV, {"GPS BN 80", {{S1_RS232, S2_RS232}}, {{GPS_BN80_P}, 1}, SM_GPS_BN80, IS_SEL, nullptr}},
+    {DeviceId::GPS_BN80_DEV, {"GPS BN 80", {{S1_RS232, S2_RS232}}, {{GPS_BN80_P}, 1}, SM_GPS_BN80, IS_SEL, &gps_bn80_devsetup}},
 };
 
 // Lookup functions
