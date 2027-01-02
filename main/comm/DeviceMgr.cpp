@@ -389,6 +389,14 @@ DeviceManager* DeviceManager::Instance()
 // It returns the pointer to the device
 Device* DeviceManager::addDevice(DeviceId did, ProtocolType proto, int listen_port, int send_port, InterfaceId iid, bool nvsave)
 {
+    // A selectable device with a mandatory default protocol must never be
+    // instantiated or persisted with NO_ONE. This also repairs empty legacy NVS entries.
+    if (proto == NO_ONE) {
+        const DeviceAttributes& attr = getDevAttr(did);
+        if (attr.prcols.getExtra() > 0) {
+            proto = attr.prcols.proto(0);
+        }
+    }
     if (did == GPS_BN80_DEV) {
         esp_log_write(ESP_LOG_INFO, "GPS_BN80_NVS",
                       "addDevice ENTER: did=%d proto=%d lp=%d sp=%d iid=%d nvsave=%d",
