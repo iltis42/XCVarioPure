@@ -835,11 +835,10 @@ void DeviceManager::reserectFromNvs()
             DeviceId did = nvs->target.getDeviceId();
             if (did == GPS_BN80_DEV) {
                 esp_log_write(ESP_LOG_INFO, "GPS_BN80_NVS",
-                              "NVS restore: target=%08x setup=%08x proto0=%d proto1=%d proto2=%d bin_sp=%d nmea_sp=%d valid=%d",
+                              "NVS restore: target=%08x setup=%08x proto0=%d proto1=%d proto2=%d bin_sp=%d nmea_sp=%d",
                               static_cast<unsigned>(nvs->target.raw), static_cast<unsigned>(nvs->setup.data),
                               static_cast<int>(nvs->setup.getProto(0)), static_cast<int>(nvs->setup.getProto(1)),
-                              static_cast<int>(nvs->setup.getProto(2)), nvs->bin_sp, nvs->nmea_sp,
-                              static_cast<int>(nvs->setup.isValid()));
+                              static_cast<int>(nvs->setup.getProto(2)), nvs->bin_sp, nvs->nmea_sp);
             }
             int listen_port = nvs->target.getItfTarget().port;
             InterfaceId iid = nvs->target.getItfTarget().iid;
