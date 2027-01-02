@@ -341,18 +341,6 @@ void DataLink::process(const char *packet, int len)
         DM->monitorString(DIR_RX, _active && _active->isBinary(), packet, len);
     }
 
-    // Focused BN-80 routing diagnostic; keep this before all early returns.
-    const bool bn80_protocol = hasProtocol(GPS_BN80_P);
-    esp_log_write(ESP_LOG_INFO, "GPS_BN80", "RX entry: did=%d active=%p active_did=%d active_binary=%d "
-             "bn80_protocol=%d packet=%p len=%d",
-             static_cast<int>(_did),
-             static_cast<void*>(_active),
-             _active ? static_cast<int>(_active->getDeviceId()) : -1,
-             _active ? static_cast<int>(_active->isBinary()) : 0,
-             static_cast<int>(bn80_protocol),
-             static_cast<const void*>(packet),
-             len);
-
     if (_active == nullptr) {
         return;
     }
