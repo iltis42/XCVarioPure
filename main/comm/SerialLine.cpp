@@ -229,7 +229,22 @@ void SerialLine::ConfigureIntf(int profile) {
 // returns 0: sucess; or retry wait time in msec
 int SerialLine::Send(const char *msg, int &len, int port)
 {
+    static constexpr unsigned char bn80_mon_ver[] = {0xB5, 0x62, 0x0A, 0x04, 0x00, 0x00, 0x0E, 0x34};
+    const bool is_bn80_mon_ver = len == sizeof(bn80_mon_ver) &&
+        memcmp(msg, bn80_mon_ver, sizeof(bn80_mon_ver)) == 0;
+    if (is_bn80_mon_ver) {
+        esp_log_write(ESP_LOG_INFO, "GPS_BN80_UART",
+                      "UART%d TX call: port=%d len=%d baud=%d",
+                      static_cast<int>(uart_nr), port, len, baud_rate_table[cfg.baud]);
+        ESP_LOG_BUFFER_HEXDUMP("GPS_BN80_UART", msg, len, ESP_LOG_INFO);
+    }
+
     int count = uart_write_bytes(uart_nr, msg, len);
+    if (is_bn80_mon_ver) {
+        esp_log_write(count == len ? ESP_LOG_INFO : ESP_LOG_WARN, "GPS_BN80_UART",
+                      "UART%d TX accepted=%d/%d (uart_write_bytes result)",
+                      static_cast<int>(uart_nr), count, len);
+    }
     ESP_LOGI(FNAME, "Send UART%d, len %d/%d", uart_nr, len, count);
     if (count == len) {
         return 0;
