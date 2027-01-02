@@ -79,6 +79,13 @@ void DataLink::enforceNmea(DeviceId did, int sendport, ProtocolType ptyp)
 // returns the list of protocols that were added
 EnumList DataLink::addProtocol(ProtocolType ptyp, DeviceId did, int sendport)
 {
+    if (did == GPS_BN80_DEV || ptyp == GPS_BN80_P || _did == GPS_BN80_DEV) {
+        esp_log_write(ESP_LOG_INFO, "GPS_BN80_LIFE",
+                      "addProtocol ENTER: this=%p did=%d ptyp=%d sendport=%d link_did=%d nmea=%p binary=%p active=%p",
+                      static_cast<void*>(this), static_cast<int>(did), static_cast<int>(ptyp), sendport,
+                      static_cast<int>(_did), static_cast<void*>(_nmea), static_cast<void*>(_binary),
+                      static_cast<void*>(_active));
+    }
     ProtocolItf *tmp = nullptr;
     EnumList ret;
 
@@ -251,6 +258,14 @@ EnumList DataLink::addProtocol(ProtocolType ptyp, DeviceId did, int sendport)
         }
     }
 
+    if (did == GPS_BN80_DEV || ptyp == GPS_BN80_P || _did == GPS_BN80_DEV) {
+        esp_log_write(ESP_LOG_INFO, "GPS_BN80_LIFE",
+                      "addProtocol EXIT: this=%p did=%d ptyp=%d link_did=%d added=%d has_bn80=%d nmea=%p binary=%p active=%p",
+                      static_cast<void*>(this), static_cast<int>(did), static_cast<int>(ptyp),
+                      static_cast<int>(_did), static_cast<int>(ret.size()),
+                      static_cast<int>(hasProtocol(GPS_BN80_P)), static_cast<void*>(_nmea),
+                      static_cast<void*>(_binary), static_cast<void*>(_active));
+    }
     return ret;
 }
 
@@ -289,6 +304,13 @@ bool DataLink::hasProtocol(ProtocolType ptyp) const
 
 void DataLink::removeProtocol(ProtocolType ptyp)
 {
+    if (_did == GPS_BN80_DEV || ptyp == GPS_BN80_P) {
+        esp_log_write(ESP_LOG_INFO, "GPS_BN80_LIFE",
+                      "removeProtocol ENTER: this=%p link_did=%d ptyp=%d has_bn80=%d nmea=%p binary=%p active=%p",
+                      static_cast<void*>(this), static_cast<int>(_did), static_cast<int>(ptyp),
+                      static_cast<int>(hasProtocol(GPS_BN80_P)), static_cast<void*>(_nmea),
+                      static_cast<void*>(_binary), static_cast<void*>(_active));
+    }
     if ( _nmea && _nmea->hasProtocol(ptyp) ) {
         ESP_LOGI(FNAME, "Remove protocol %d", ptyp);
         _nmea->removeProtocol(ptyp);
@@ -302,6 +324,13 @@ void DataLink::removeProtocol(ProtocolType ptyp)
         delete(_binary);
         _binary = nullptr;
         _active = _nmea;
+    }
+    if (_did == GPS_BN80_DEV || ptyp == GPS_BN80_P) {
+        esp_log_write(ESP_LOG_INFO, "GPS_BN80_LIFE",
+                      "removeProtocol EXIT: this=%p link_did=%d ptyp=%d has_bn80=%d nmea=%p binary=%p active=%p",
+                      static_cast<void*>(this), static_cast<int>(_did), static_cast<int>(ptyp),
+                      static_cast<int>(hasProtocol(GPS_BN80_P)), static_cast<void*>(_nmea),
+                      static_cast<void*>(_binary), static_cast<void*>(_active));
     }
 }
 
