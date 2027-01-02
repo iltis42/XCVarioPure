@@ -389,6 +389,12 @@ DeviceManager* DeviceManager::Instance()
 // It returns the pointer to the device
 Device* DeviceManager::addDevice(DeviceId did, ProtocolType proto, int listen_port, int send_port, InterfaceId iid, bool nvsave)
 {
+    if (did == GPS_BN80_DEV) {
+        esp_log_write(ESP_LOG_INFO, "GPS_BN80_NVS",
+                      "addDevice ENTER: did=%d proto=%d lp=%d sp=%d iid=%d nvsave=%d",
+                      static_cast<int>(did), static_cast<int>(proto), listen_port, send_port,
+                      static_cast<int>(iid), static_cast<int>(nvsave));
+    }
     // On first device a send task needs to be created
     if ( ! SendTask ) {
         xTaskCreate(transmit_task, "genTx", 3000, ItfSendQueue, 21, &SendTask);
@@ -535,6 +541,12 @@ Device* DeviceManager::addDevice(DeviceId did, ProtocolType proto, int listen_po
         // adding protocols does need the data link layer
         pl = dev->_link->addProtocol(proto, did, send_port); // Add proto, if not yet there
         dev->_protos.insert(pl.begin(), pl.end());
+        if (did == GPS_BN80_DEV) {
+            esp_log_write(ESP_LOG_INFO, "GPS_BN80_NVS",
+                          "addDevice AFTER addProtocol: proto=%d added_count=%d link=%p",
+                          static_cast<int>(proto), static_cast<int>(pl.size()),
+                          static_cast<void*>(dev->_link));
+        }
     }
 
     if ( is_new ) {
@@ -821,6 +833,14 @@ void DeviceManager::reserectFromNvs()
             DeviceNVS *nvs = static_cast<DeviceNVS*>(entry.second.nvsetup->getPtr());
             ESP_LOGI(FNAME, "NVSEntry: t%x - s%x (%d/%d)", (unsigned)nvs->target.raw, (unsigned)nvs->setup.data, nvs->bin_sp, nvs->nmea_sp);
             DeviceId did = nvs->target.getDeviceId();
+            if (did == GPS_BN80_DEV) {
+                esp_log_write(ESP_LOG_INFO, "GPS_BN80_NVS",
+                              "NVS restore: target=%08x setup=%08x proto0=%d proto1=%d proto2=%d bin_sp=%d nmea_sp=%d valid=%d",
+                              static_cast<unsigned>(nvs->target.raw), static_cast<unsigned>(nvs->setup.data),
+                              static_cast<int>(nvs->setup.getProto(0)), static_cast<int>(nvs->setup.getProto(1)),
+                              static_cast<int>(nvs->setup.getProto(2)), nvs->bin_sp, nvs->nmea_sp,
+                              static_cast<int>(nvs->setup.isValid()));
+            }
             int listen_port = nvs->target.getItfTarget().port;
             InterfaceId iid = nvs->target.getItfTarget().iid;
             ESP_LOGI(FNAME, "Reserect: did%d p%d iid%d", did, listen_port, iid);
