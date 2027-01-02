@@ -19,6 +19,7 @@
 #include <soc/uart_reg.h>
 
 #include <algorithm>
+#include <cstring>
 
 
 constexpr int BUF_LEN = 128;
